@@ -2,7 +2,7 @@
   
   <div class="lavender-container">
     
-    <div class="welcome-section">
+    <section class="welcome-section">
       <div class="welcome-content">
         <ion-buttons slot="start">
           <ion-button class="back-btn" fill="clear" (click)="goBack()">
@@ -16,51 +16,121 @@
           <h1>Video Memories</h1>
           <p>Your magical memory companion</p>
         </div>
-        <ion-button class="add-btn" fill="clear" *ngIf="!isPatientMode" (click)="openAddMenu()" aria-label="Add Video">
+        <ion-button
+          class="add-btn"
+          fill="clear"
+          *ngIf="!isPatientMode"
+          (click)="openAddMenu()"
+          aria-label="Add Video">
           <ion-icon name="add-circle-outline"></ion-icon>
         </ion-button>
       </div>
-    </div>
+    </section>
 
     
-    <div *ngIf="videos.length === 0" class="empty-state">
+    <section class="upload-section" *ngIf="!isPatientMode">
+      <div class="upload-card glass-card">
+        <div
+          class="upload-dropzone"
+          [class.upload-dropzone--dragging]="isDraggingVideoFile"
+          (click)="openAddMenu()"
+          (dragover)="onVideoDragOver($event)"
+          (dragleave)="onVideoDragLeave($event)"
+          (drop)="onVideoDrop($event)">
+          <div class="upload-dropzone-icon">
+            <ion-icon name="cloud-upload-outline"></ion-icon>
+          </div>
+          <div class="upload-dropzone-text">
+            <h2>Drag &amp; Drop your video memories</h2>
+            <p>Or tap to browse from camera, gallery, or files.</p>
+          </div>
+        </div>
+
+        <div class="upload-actions">
+          <ion-button
+            class="upload-action-button"
+            fill="outline"
+            (click)="triggerCameraVideoCapture()">
+            <ion-icon name="videocam-outline" slot="start"></ion-icon>
+            Record Video
+          </ion-button>
+          <ion-button
+            class="upload-action-button"
+            fill="solid"
+            color="primary"
+            (click)="triggerDeviceVideoPicker()">
+            <ion-icon name="folder-open-outline" slot="start"></ion-icon>
+            Upload From Device
+          </ion-button>
+        </div>
+
+        <div class="upload-progress-wrapper" *ngIf="isUploadingVideo">
+          <div class="upload-progress-label-row">
+            <span class="upload-progress-label">Uploading video…</span>
+            <span class="upload-progress-percentage">
+              {{ uploadProgressPercentage | number: '1.0-0' }}%
+            </span>
+          </div>
+          <div class="upload-progress-bar">
+            <div class="upload-progress-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <section *ngIf="videos.length === 0" class="empty-state">
       <ion-icon class="empty-icon" name="videocam-outline"></ion-icon>
       <h2 class="empty-title">No Videos yet</h2>
-      <p class="empty-subtitle">Tap the + to add a memory.</p>
+      <p class="empty-subtitle">Use the upload area above to add your first memory.</p>
       <ion-button class="empty-btn" *ngIf="!isPatientMode" (click)="openAddMenu()">
         <ion-icon name="add" slot="start"></ion-icon>
         Add Video
       </ion-button>
-    </div>
+    </section>
 
     
-    <div class="gallery-container" *ngIf="videos.length > 0">
+    <section class="gallery-container" *ngIf="videos.length > 0">
       <div class="gallery-grid">
         <div
           class="gallery-item"
-          *ngFor="let video of videos; let i = index"
-          (click)="openDetailView(video, i)">
+          *ngFor="let videoItem of videos; let videoIndex = index"
+          (click)="openDetailView(videoItem, videoIndex)">
           
-          <div class="video-thumbnail">
-            <video
-              class="video-preview"
-              [src]="video.src"
-              [poster]="video.poster || placeholderDataUrl"
-              muted
-              autoplay
-              playsinline
-              loop
-              preload="metadata"
-              (error)="onThumbVideoError($event, video)">
-            </video>
-            
-            <div class="play-overlay">
-              <ion-icon name="play"></ion-icon>
+          <article class="video-card">
+            <div class="video-thumbnail">
+              <video
+                class="video-preview"
+                [src]="videoItem.src"
+                [poster]="videoItem.poster || placeholderDataUrl"
+                muted
+                autoplay
+                playsinline
+                loop
+                preload="metadata"
+                (error)="onThumbVideoError($event, videoItem)">
+              </video>
+              
+              <div class="video-hover-overlay">
+                <ion-icon name="play"></ion-icon>
+              </div>
             </div>
-          </div>
+
+            <div class="video-card-info">
+              <h3 class="video-card-title">
+                {{ videoItem.label || 'Video Memory' }}
+              </h3>
+              <p class="video-card-description">
+                Tap to relive this moment.
+              </p>
+              <p class="video-card-date">
+                {{ videoItem.createdAt | date:'MMM d, y • h:mm a' }}
+              </p>
+            </div>
+          </article>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 
   
@@ -125,7 +195,7 @@
           <ion-button 
             class="action-btn edit-btn" 
             fill="outline" 
-            (click)="editVideo(selectedVideo)">
+            (click)="selectedVideo && openEditVideoModal(selectedVideo)">
             <ion-icon name="create" slot="start"></ion-icon>
             Edit
           </ion-button>
@@ -134,9 +204,89 @@
             class="action-btn delete-btn" 
             fill="solid" 
             color="danger"
-            (click)="selectedVideo && deleteVideoFromDetail(selectedVideo)">
+            (click)="selectedVideo && openDeleteVideoModal(selectedVideo)">
             <ion-icon name="trash" slot="start"></ion-icon>
             Delete
+          </ion-button>
+        </div>
+      </div>
+    </ng-template>
+  </ion-modal>
+
+  
+  <ion-modal
+    [isOpen]="isEditVideoModalOpen"
+    (didDismiss)="closeEditVideoModal()"
+    class="glass-modal edit-video-modal">
+    <ng-template>
+      <div class="glass-modal-content">
+        <div class="glass-modal-header">
+          <h2>Edit Video</h2>
+          <p>Update the title of this memory.</p>
+        </div>
+
+        <div class="glass-modal-body">
+          <ion-item lines="none" class="glass-input-item">
+            <ion-input
+              [(ngModel)]="videoTitleInput"
+              class="glass-rounded-input"
+              placeholder="Video title"
+              type="text">
+            </ion-input>
+          </ion-item>
+        </div>
+
+        <div class="glass-modal-actions">
+          <ion-button
+            fill="outline"
+            class="glass-modal-button secondary"
+            (click)="closeEditVideoModal()">
+            Cancel
+          </ion-button>
+          <ion-button
+            fill="solid"
+            color="primary"
+            class="glass-modal-button primary"
+            (click)="saveEditedVideoTitle()">
+            Save Changes
+          </ion-button>
+        </div>
+      </div>
+    </ng-template>
+  </ion-modal>
+
+  
+  <ion-modal
+    [isOpen]="isDeleteVideoModalOpen"
+    (didDismiss)="closeDeleteVideoModal()"
+    class="glass-modal delete-video-modal">
+    <ng-template>
+      <div class="glass-modal-content">
+        <div class="glass-modal-header">
+          <h2>Delete Video</h2>
+          <p>
+            Are you sure you want to remove
+            <strong>{{ videoBeingDeleted?.label || 'this video memory' }}</strong>?
+          </p>
+        </div>
+
+        <div class="glass-modal-body glass-modal-body--warning">
+          <p>This will delete the video across connected platforms.</p>
+        </div>
+
+        <div class="glass-modal-actions">
+          <ion-button
+            fill="outline"
+            class="glass-modal-button secondary"
+            (click)="closeDeleteVideoModal()">
+            Keep Video
+          </ion-button>
+          <ion-button
+            fill="solid"
+            color="danger"
+            class="glass-modal-button danger"
+            (click)="confirmDeleteVideo()">
+            Delete Video
           </ion-button>
         </div>
       </div>

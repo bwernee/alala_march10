@@ -110,8 +110,8 @@
     border: 2px solid #c7d2fe;
     border-radius: 20px;
     padding: 20px;
-  display: flex;
-    align-items: flex-start;
+    display: flex;
+    align-items: center;
     gap: 16px;
     box-shadow: 0 4px 16px rgba(121, 68, 148, 0.15);
     min-height: 80px;
@@ -745,9 +745,6 @@
   
   .welcome-content {
     padding: 12px;
-    flex-direction: column;
-    text-align: center;
-    
     .welcome-icon {
       width: 36px;
       height: 36px;

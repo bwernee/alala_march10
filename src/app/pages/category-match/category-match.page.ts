@@ -181,47 +181,9 @@ export class CategoryMatchPage implements OnInit, OnDestroy {
   }
 
   private loadAllCardsAndCategories() {
-    
     let merged: GameCard[] = this.firebaseCards.slice();
-    const seen = new Set<string>(merged.map(c => `${c.label.toLowerCase()}::${c.image}::${c.category}`));
+    const seen = new Set<string>(merged.map(card => `${card.label.toLowerCase()}::${card.image}::${card.category}`));
 
-    const keysToScan = [
-      
-      'peopleCards','personCards','people','people_cards','person_cards','peopleList','personList',
-      'placesCards','placeCards','places','places_cards','place_cards','placesList','placeList',
-      'objectsCards','objectCards','objects','objects_cards','object_cards','objectsList','objectList',
-      
-      'cards','memories','memoryCards'
-    ];
-
-    const pushCard = (r: RawCard, fallbackCategory: string | null) => {
-      const label = (r.label || r.name || '').toString().trim();
-      const image = (r.image ?? r.photoUrl ?? r.photo ?? r.imagePath ?? '').toString();
-      const rawCat = (r.category ?? fallbackCategory ?? '').toString().trim();
-      const cat = this.normalizeCategoryForStorage(rawCat) || 'uncategorized';
-      if (!label) return;
-      const key = `${label.toLowerCase()}::${image}::${cat}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      merged.push({ id: r.id, label, image, category: cat });
-    };
-
-    for (const key of keysToScan) {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      let arr: RawCard[] = [];
-      try { arr = JSON.parse(raw); } catch { arr = []; }
-      if (!Array.isArray(arr)) continue;
-
-      let fallback: string | null = null;
-      if (/people|person/i.test(key)) fallback = 'people';
-      else if (/place/i.test(key))     fallback = 'places';
-      else if (/object/i.test(key))    fallback = 'objects';
-
-      for (const r of arr) pushCard(r, fallback);
-    }
-
-    
     const { cards: customCards, categories: customDisplayCats } = this.loadCustomGameCardsAndCats();
     for (const c of customCards) {
       const key = `${c.label.toLowerCase()}::${c.image}::${c.category}`;
@@ -236,13 +198,12 @@ export class CategoryMatchPage implements OnInit, OnDestroy {
     
     const userCats = Array.from(
       new Set(
-        merged.map(c => this.displayCategory(c.category)).filter(Boolean)
+        merged.map(card => this.displayCategory(card.category)).filter(Boolean)
       )
     );
     const mergedCats = Array.from(new Set([
       ...userCats,
-      ...customDisplayCats,       
-      ...this.DEFAULT_CATEGORIES  
+      ...customDisplayCats
     ]));
     this.allCategories = mergedCats.slice(0);
   }

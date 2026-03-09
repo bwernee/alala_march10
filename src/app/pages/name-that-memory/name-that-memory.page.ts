@@ -168,6 +168,14 @@ export class NameThatMemoryPage implements OnInit, OnDestroy {
     this.router.navigate(['/home']);
   }
 
+  /** Close category picker when user clicks the blur (overlay) background */
+  onPickerOverlayClick(event: Event) {
+    if ((event.target as HTMLElement) === event.currentTarget) {
+      this.closeCategoryPicker();
+      this.router.navigate(['/brain-games']);
+    }
+  }
+
   chooseBuiltin(builtin: 'people' | 'places' | 'objects') {
     this.selectedFilter = { type: 'builtin', value: builtin };
     this.closeCategoryPicker();
@@ -250,11 +258,12 @@ export class NameThatMemoryPage implements OnInit, OnDestroy {
   }
 
   private loadCardsByFilter(filter: Selection): GameCard[] {
-    
-    const byCat = (cat: 'people' | 'places' | 'objects') => this.firebaseCards.filter(c => c.category === cat);
-    const people = byCat('people').length > 0 ? byCat('people') : this.readCardsWithFallbacks('people');
-    const places = byCat('places').length > 0 ? byCat('places') : this.readCardsWithFallbacks('places');
-    const objects = byCat('objects').length > 0 ? byCat('objects') : this.readCardsWithFallbacks('objects');
+    const byCat = (cat: 'people' | 'places' | 'objects') =>
+      this.firebaseCards.filter(card => card.category === cat);
+
+    const people = byCat('people');
+    const places = byCat('places');
+    const objects = byCat('objects');
 
     if (filter.type === 'builtin') {
       const cat = filter.value;
@@ -655,38 +664,21 @@ export class NameThatMemoryPage implements OnInit, OnDestroy {
 
   
   private computeCounts() {
-    
-    const firebasePeople = this.firebaseCards.filter(c => c.category === 'people');
-    const firebasePlaces = this.firebaseCards.filter(c => c.category === 'places');
-    const firebaseObjects = this.firebaseCards.filter(c => c.category === 'objects');
-
-    const localPeople = this.readCardsWithFallbacks('people');
-    const localPlaces = this.readCardsWithFallbacks('places');
-    const localObjects = this.readCardsWithFallbacks('objects');
-
-    
-    const mergeCounts = (firebase: GameCard[], local: GameCard[]) => {
-      const seen = new Set<string>();
-      const all = [...firebase, ...local];
-      return all.filter(c => {
-        const key = `${c.category}::${(c.label || '').toLowerCase()}::${c.image}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      }).length;
-    };
+    const firebasePeople = this.firebaseCards.filter(card => card.category === 'people');
+    const firebasePlaces = this.firebaseCards.filter(card => card.category === 'places');
+    const firebaseObjects = this.firebaseCards.filter(card => card.category === 'objects');
 
     const customCounts: Record<string, number> = {};
     const cats = this.getAllUserCategories();
-    for (const c of cats) {
-      const list = this.readCustomCards(c.id).filter(r => r.type === 'photo' && r.label && r.src);
-      customCounts[c.id] = list.length;
+    for (const category of cats) {
+      const list = this.readCustomCards(category.id).filter(rawCard => rawCard.type === 'photo' && rawCard.label && rawCard.src);
+      customCounts[category.id] = list.length;
     }
 
     this.counts = {
-      people: mergeCounts(firebasePeople, localPeople),
-      places: mergeCounts(firebasePlaces, localPlaces),
-      objects: mergeCounts(firebaseObjects, localObjects),
+      people: firebasePeople.length,
+      places: firebasePlaces.length,
+      objects: firebaseObjects.length,
       custom: customCounts
     };
   }

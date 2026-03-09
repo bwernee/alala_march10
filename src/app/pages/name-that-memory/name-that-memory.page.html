@@ -89,86 +89,54 @@
 </ion-content>
 
 
-<div *ngIf="isCategoryPickerOpen" class="picker-overlay" role="dialog" aria-modal="true">
-  <div class="picker-card" tabindex="-1">
-    
-    <div class="picker-topbar">
-      <button class="icon-round" aria-label="Back" (click)="closePickerToHome()">
-        <ion-icon name="chevron-back-outline"></ion-icon>
-      </button>
-
-      <div class="picker-title">
-        <span class="emoji"></span>
-        <div class="txt">
-          <h2>Choose a Category</h2>
-          <p>Select what you want to play</p>
-        </div>
-      </div>
-    </div>
-
-    
+<div *ngIf="isCategoryPickerOpen" class="picker-overlay" role="dialog" aria-modal="true" (click)="onPickerOverlayClick($event)">
+  <div class="picker-card" tabindex="-1" (click)="$event.stopPropagation()">
     <div class="picker-grid">
       
-      <div class="game-card people-game" (click)="chooseBuiltin('people')">
-        <div class="ribbon">Built‑in</div>
-        <div class="card-glow"></div>
+      <div class="game-card game-card--rect people-game" (click)="chooseBuiltin('people')">
         <div class="game-icon">
           <ion-icon name="people-outline"></ion-icon>
         </div>
-        <h3>People</h3>
-        <p>Family & Friends</p>
-        <div class="stats">
-          <ion-icon name="albums-outline"></ion-icon>
-          <span>{{ counts.people || 0 }} cards</span>
+        <div class="game-card-text">
+          <h3>People</h3>
+          <span class="stats">{{ counts.people || 0 }} cards</span>
         </div>
       </div>
 
-      <div class="game-card places-game" (click)="chooseBuiltin('places')">
-        <div class="ribbon">Built‑in</div>
-        <div class="card-glow"></div>
-        <div class="game-icon"></div>
-        <h3>Places</h3>
-        <p>Special Locations</p>
-        <div class="stats">
-          <ion-icon name="albums-outline"></ion-icon>
-          <span>{{ counts.places || 0 }} cards</span>
+      <div class="game-card game-card--rect places-game" (click)="chooseBuiltin('places')">
+        <div class="game-icon">
+          <ion-icon name="location-outline"></ion-icon>
+        </div>
+        <div class="game-card-text">
+          <h3>Places</h3>
+          <span class="stats">{{ counts.places || 0 }} cards</span>
         </div>
       </div>
 
-      <div class="game-card objects-game" (click)="chooseBuiltin('objects')">
-        <div class="ribbon">Built‑in</div>
-        <div class="card-glow"></div>
-        <div class="game-icon"></div>
-        <h3>Objects</h3>
-        <p>Meaningful Items</p>
-        <div class="stats">
-          <ion-icon name="albums-outline"></ion-icon>
-          <span>{{ counts.objects || 0 }} cards</span>
+      <div class="game-card game-card--rect objects-game" (click)="chooseBuiltin('objects')">
+        <div class="game-icon">
+          <ion-icon name="cube-outline"></ion-icon>
+        </div>
+        <div class="game-card-text">
+          <h3>Objects</h3>
+          <span class="stats">{{ counts.objects || 0 }} cards</span>
         </div>
       </div>
 
       
       <div
-        class="game-card custom-game"
+        class="game-card game-card--rect custom-game"
         *ngFor="let c of userCategories"
         (click)="chooseCustom(c.id)"
         [attr.data-id]="c.id">
-        <div class="ribbon alt">Custom</div>
-        <div class="card-glow"></div>
         <div class="game-icon">
           <ion-icon [name]="getCategoryIcon(c)"></ion-icon>
         </div>
-        <h3>{{ c.name }}</h3>
-        <p>{{ c.description || 'Custom category' }}</p>
-        <div class="stats">
-          <ion-icon name="albums-outline"></ion-icon>
-          <span>{{ (counts.custom[c.id] || 0) }} cards</span>
+        <div class="game-card-text">
+          <h3>{{ c.name }}</h3>
+          <span class="stats">{{ (counts.custom[c.id] || 0) }} cards</span>
         </div>
       </div>
-    </div>
-
-    <div class="picker-footer-hint">
-      Tip: add cards from Home. New categories appear here automatically.
     </div>
   </div>
 </div>

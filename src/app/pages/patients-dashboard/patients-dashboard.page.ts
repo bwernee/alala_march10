@@ -124,41 +124,26 @@ export class PatientsDashboardPage implements OnInit, OnDestroy {
 
       localStorage.setItem('selectedPatientId', patientId);
       this.presentToast('Patient added successfully', 'success');
+
+      const isPatientAlreadyInList = this.patients.some(existingPatient => existingPatient.id === patientId);
+      if (!isPatientAlreadyInList) {
+        this.patients = [
+          ...this.patients,
+          {
+            id: patientId,
+            name,
+            age: ageNum,
+            gender: sex
+          }
+        ];
+      }
+
       this.showAddForm = false;
       this.newPatientName = '';
       this.newPatientAge = '';
       this.newPatientSex = '';
 
       // Offer: go to patient homepage or add another patient
-      const actionSheet = await this.actionSheetCtrl.create({
-        header: `${name} has been added`,
-        subHeader: 'What would you like to do?',
-        buttons: [
-          {
-            text: `Go to ${name}'s homepage`,
-            icon: 'home-outline',
-            handler: () => {
-              this.router.navigate(['/home']).catch((err) => {
-                console.error('Navigation error:', err);
-                this.presentToast('Failed to open homepage', 'danger');
-              });
-            }
-          },
-          {
-            text: 'Add another patient',
-            icon: 'person-add-outline',
-            handler: () => {
-              this.showAddForm = true;
-            }
-          },
-          {
-            text: 'Stay here',
-            icon: 'close-outline',
-            role: 'cancel'
-          }
-        ]
-      });
-      await actionSheet.present();
     } catch (error: any) {
       console.error('Error adding patient:', error);
       this.presentToast(error?.message || 'Failed to add patient', 'danger');

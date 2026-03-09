@@ -14,6 +14,8 @@ import type { Unsubscribe } from '@firebase/firestore';
 export class HomePage implements OnInit, OnDestroy {
   isPatientMode = false;
 
+  isTodayProgressExpanded = true;
+
   
   userPhoto = '';
   userName = '';
@@ -67,6 +69,10 @@ export class HomePage implements OnInit, OnDestroy {
     this.loadTodayStats();
     
     this.loadUserProfile();
+  }
+
+  toggleTodayProgress() {
+    this.isTodayProgressExpanded = !this.isTodayProgressExpanded;
   }
 
   async loadTodayStats() {

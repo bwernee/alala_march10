@@ -158,18 +158,6 @@
         </div>
       </div>
 
-      <!-- Empty State -->
-      <div *ngIf="patients.length === 0" class="empty-state">
-        <div class="empty-icon">
-          <ion-icon name="people-outline"></ion-icon>
-        </div>
-        <h2>No Patients Yet</h2>
-        <p>Add your first patient to get started</p>
-        <ion-button (click)="addPatient()" class="add-first-patient-btn">
-          <ion-icon name="add-outline" slot="start"></ion-icon>
-          Add Patient
-        </ion-button>
-      </div>
     </div>
   </div>
 </ion-content>

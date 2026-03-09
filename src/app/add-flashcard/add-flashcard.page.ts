@@ -148,6 +148,11 @@ export class AddFlashcardPage implements OnInit {
         this.loadExistingCardData();
       }
     }
+
+    
+    if (!this.isEditMode && !this.defaultCategoryId && !qpBuiltin) {
+      this.activeTarget = 'custom';
+    }
   }
 
   

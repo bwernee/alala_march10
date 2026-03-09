@@ -39,12 +39,12 @@ interface VideoView extends VideoMeta { src: string; }
 export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('cameraInput') cameraInput!: ElementRef<HTMLInputElement>;
   @ViewChild('galleryInput') galleryInput!: ElementRef<HTMLInputElement>;
-  @ViewChild('reels') reelsEl?: ElementRef<HTMLElement>;
-  @ViewChildren('vidRef') vidRefs!: QueryList<ElementRef<HTMLVideoElement>>;
+  @ViewChild('reels') reelsElementReference?: ElementRef<HTMLElement>;
+  @ViewChildren('vidRef') videoElementReferences!: QueryList<ElementRef<HTMLVideoElement>>;
   @ViewChild('detailVideoRef') detailVideoRef!: ElementRef<HTMLVideoElement>;
 
   isPatientMode = false;
-  private patientModeListener?: (e: any) => void;
+  private patientModeListener?: (patientModeEvent: any) => void;
 
   
   videos: VideoView[] = [];
@@ -58,6 +58,11 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   
   editingIndex: number | null = null;   
   editLabel = '';
+
+  
+  isDraggingVideoFile = false;
+  isUploadingVideo = false;
+  uploadProgressPercentage = 0;
 
   
   private expandedTitleIndex: number | null = null;
@@ -79,6 +84,13 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   isDetailVideoPlaying = false;
   detailVideoCurrent = 0;
   detailVideoDuration = 0;
+
+  
+  isEditVideoModalOpen = false;
+  isDeleteVideoModalOpen = false;
+  videoBeingEdited: VideoView | null = null;
+  videoBeingDeleted: VideoView | null = null;
+  videoTitleInput = '';
 
   constructor(
     private _plt: Platform,
@@ -212,9 +224,9 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
 
   async ngOnInit() {
     this.syncPatientMode();
-    this.patientModeListener = (e: any) => {
+    this.patientModeListener = (patientModeEvent: any) => {
       this.zone.run(() => {
-        this.isPatientMode = !!e?.detail;
+        this.isPatientMode = !!patientModeEvent?.detail;
         this.cdr.detectChanges();
       });
     };
@@ -271,11 +283,14 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     
-    this.vidRefs.forEach(ref => {
-      const v = ref.nativeElement;
-      v.muted = true;
-      v.loop = true;
-      v.addEventListener('ended', () => { v.currentTime = 0; v.play().catch(() => {}); });
+    this.videoElementReferences.forEach(videoElementReference => {
+      const videoElement = videoElementReference.nativeElement;
+      videoElement.muted = true;
+      videoElement.loop = true;
+      videoElement.addEventListener('ended', () => { 
+        videoElement.currentTime = 0; 
+        videoElement.play().catch(() => {}); 
+      });
     });
 
     
@@ -296,6 +311,41 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   onScroll(event: any): void {
     
     this.triggerInstantDetection();
+  }
+
+  onVideoDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.isDraggingVideoFile = true;
+  }
+
+  onVideoDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isDraggingVideoFile = false;
+  }
+
+  async onVideoDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.isDraggingVideoFile = false;
+
+    const droppedFiles = event.dataTransfer?.files;
+    if (!droppedFiles || droppedFiles.length === 0) {
+      return;
+    }
+
+    const firstDroppedFile = Array.from(droppedFiles).find(file => file.type.startsWith('video/')) || droppedFiles[0];
+    if (!firstDroppedFile) {
+      return;
+    }
+
+    const isValidDuration = await this.validateVideoDuration(firstDroppedFile);
+    if (!isValidDuration) {
+      return;
+    }
+
+    const suggestedVideoTitle = (firstDroppedFile.name || '').replace(/\.[^.]+$/, '');
+    const label = await this.promptForName('Add video name (optional)', suggestedVideoTitle);
+
+    await this.handleVideoFileUpload(firstDroppedFile, label);
   }
 
   
@@ -482,7 +532,7 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private reelsHeight(): number {
-    return this.reelsEl?.nativeElement.clientHeight || 0;
+    return this.reelsElementReference?.nativeElement.clientHeight || 0;
   }
 
   onReelsScroll() {
@@ -493,31 +543,31 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private onScrollSettled() {
-    const el = this.reelsEl?.nativeElement;
-    if (!el) return;
-    const h = this.reelsHeight();
-    if (h <= 0) return;
+    const reelsElement = this.reelsElementReference?.nativeElement;
+    if (!reelsElement) return;
+    const reelsHeightValue = this.reelsHeight();
+    if (reelsHeightValue <= 0) return;
 
     
-    const page = Math.round(el.scrollTop / h);
-    const n = this.videos.length;
+    const pageIndex = Math.round(reelsElement.scrollTop / reelsHeightValue);
+    const videosCount = this.videos.length;
 
-    if (n > 1) {
+    if (videosCount > 1) {
       
-      if (page === 0) { this.jumpToPage(n); return; }       
-      if (page === n + 1) { this.jumpToPage(1); return; }   
+      if (pageIndex === 0) { this.jumpToPage(videosCount); return; }       
+      if (pageIndex === videosCount + 1) { this.jumpToPage(1); return; }   
     }
 
-    this.currentDisplayIndex = page;
-    this.autoplayVisible(page);
+    this.currentDisplayIndex = pageIndex;
+    this.autoplayVisible(pageIndex);
   }
 
   private jumpToPage(page: number) {
-    const el = this.reelsEl?.nativeElement;
-    const h = this.reelsHeight();
-    if (!el || h <= 0) return;
+    const reelsElement = this.reelsElementReference?.nativeElement;
+    const reelsHeightValue = this.reelsHeight();
+    if (!reelsElement || reelsHeightValue <= 0) return;
     this.isJumping = true;
-    el.scrollTo({ top: page * h, behavior: 'auto' });
+    reelsElement.scrollTo({ top: page * reelsHeightValue, behavior: 'auto' });
     this.currentDisplayIndex = page;
     this.autoplayVisible(page);
     
@@ -525,10 +575,13 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private autoplayVisible(displayIndex: number) {
-    this.vidRefs?.forEach((ref, i) => {
-      const v = ref.nativeElement;
-      if (i === displayIndex) v.play().catch(() => {});
-      else v.pause();
+    this.videoElementReferences?.forEach((videoElementReference, videoDisplayIndex) => {
+      const videoElement = videoElementReference.nativeElement;
+      if (videoDisplayIndex === displayIndex) {
+        videoElement.play().catch(() => {});
+      } else {
+        videoElement.pause();
+      }
     });
   }
 
@@ -539,13 +592,21 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
     const sheet = await this.actionSheetCtrl.create({
       header: 'Add Video',
       buttons: [
-        { text: 'Record with Camera', icon: 'camera', handler: () => this.cameraInput?.nativeElement.click() },
+        { text: 'Record with Camera', icon: 'camera', handler: () => this.triggerCameraVideoCapture() },
         { text: 'Pick from Gallery', icon: 'folder-open', handler: () => this.selectVideoFromGallery() },
-        { text: 'Pick from Files', icon: 'document', handler: () => this.galleryInput?.nativeElement.click() },
+        { text: 'Pick from Files', icon: 'document', handler: () => this.triggerDeviceVideoPicker() },
         { text: 'Cancel', role: 'cancel', icon: 'close' },
       ],
     });
     await sheet.present();
+  }
+
+  triggerCameraVideoCapture() {
+    this.cameraInput?.nativeElement.click();
+  }
+
+  triggerDeviceVideoPicker() {
+    this.galleryInput?.nativeElement.click();
   }
 
   onCancelMouseDown() { this.cancelPressed = true; }
@@ -560,28 +621,26 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async onFilePicked(event: Event, _source: 'camera' | 'gallery') {
-    const input = event.target as HTMLInputElement;
-    if (!input.files || !input.files.length) return;
+    const fileInputElement = event.target as HTMLInputElement;
+    if (!fileInputElement.files || !fileInputElement.files.length) return;
 
-    const file = input.files[0];
+    const selectedVideoFile = fileInputElement.files[0];
     
     
-    const isValidDuration = await this.validateVideoDuration(file);
+    const isValidDuration = await this.validateVideoDuration(selectedVideoFile);
     if (!isValidDuration) {
-      input.value = '';
+      fileInputElement.value = '';
       return;
     }
     
-    const suggested = (file.name || '').replace(/\.[^.]+$/, '');
-    const label = await this.promptForName('Add video name (optional)', suggested);
+    const suggestedVideoTitle = (selectedVideoFile.name || '').replace(/\.[^.]+$/, '');
+    const label = await this.promptForName('Add video name (optional)', suggestedVideoTitle);
 
     try {
-      
-      const saved = await this.saveVideoFile(file, (label ?? '').trim() || undefined);
-      
+      await this.handleVideoFileUpload(selectedVideoFile, label);
       
       setTimeout(() => this.jumpToPage(this.videos.length > 1 ? 1 : 0), 0);
-      input.value = '';
+      fileInputElement.value = '';
       
       
       const toast = await this.toastCtrl.create({
@@ -607,38 +666,38 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
     try {
       
       
-      const result = await this.mediaService.pickVideoFile();
+      const pickedVideoResult = await this.mediaService.pickVideoFile();
       
       
       
-      let file: File;
+      let pickedVideoFile: File;
       
-      if (result.base64) {
+      if (pickedVideoResult.base64) {
         
-        const response = await fetch(result.base64);
-        const blob = await response.blob();
-        file = new File([blob], result.fileName || 'video.mp4', { type: result.mimeType });
-      } else if (result.url) {
+        const base64Response = await fetch(pickedVideoResult.base64);
+        const base64Blob = await base64Response.blob();
+        pickedVideoFile = new File([base64Blob], pickedVideoResult.fileName || 'video.mp4', { type: pickedVideoResult.mimeType });
+      } else if (pickedVideoResult.url) {
         
-        const response = await fetch(result.url);
-        const blob = await response.blob();
-        file = new File([blob], result.fileName || 'video.mp4', { type: result.mimeType });
+        const urlResponse = await fetch(pickedVideoResult.url);
+        const urlBlob = await urlResponse.blob();
+        pickedVideoFile = new File([urlBlob], pickedVideoResult.fileName || 'video.mp4', { type: pickedVideoResult.mimeType });
       } else {
         throw new Error('No valid video data received');
       }
       
       
-      const isValidDuration = await this.validateVideoDuration(file);
+      const isValidDuration = await this.validateVideoDuration(pickedVideoFile);
       if (!isValidDuration) {
         return;
       }
       
-      const suggested = (result.fileName || '').replace(/\.[^.]+$/, '');
-      const label = await this.promptForName('Add video name (optional)', suggested);
+      const suggestedVideoTitle = (pickedVideoResult.fileName || '').replace(/\.[^.]+$/, '');
+      const label = await this.promptForName('Add video name (optional)', suggestedVideoTitle);
 
       try {
         
-        const saved = await this.saveVideoFile(file, (label ?? '').trim() || undefined);
+        await this.handleVideoFileUpload(pickedVideoFile, label);
         
         
         setTimeout(() => this.jumpToPage(this.videos.length > 1 ? 1 : 0), 0);
@@ -670,6 +729,33 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
         color: 'danger'
       });
       await toast.present();
+    }
+  }
+
+  
+  private async handleVideoFileUpload(videoFile: File, labelFromPrompt?: string | null): Promise<void> {
+    const trimmedLabel = (labelFromPrompt ?? '').trim() || undefined;
+
+    try {
+      this.isUploadingVideo = true;
+      this.uploadProgressPercentage = 10;
+      this.cdr.detectChanges();
+
+      
+      await this.saveVideoFile(videoFile, trimmedLabel);
+
+      this.uploadProgressPercentage = 100;
+      this.cdr.detectChanges();
+    } catch (error) {
+      this.uploadProgressPercentage = 0;
+      this.cdr.detectChanges();
+      throw error;
+    } finally {
+      setTimeout(() => {
+        this.isUploadingVideo = false;
+        this.uploadProgressPercentage = 0;
+        this.cdr.detectChanges();
+      }, 600);
     }
   }
 
@@ -832,14 +918,14 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   
   private async validateVideoDuration(file: File): Promise<boolean> {
     return new Promise((resolve) => {
-      const video = document.createElement('video');
-      video.preload = 'metadata';
+      const validationVideoElement = document.createElement('video');
+      validationVideoElement.preload = 'metadata';
       
-      video.onloadedmetadata = () => {
-        const duration = video.duration;
+      validationVideoElement.onloadedmetadata = () => {
+        const durationInSeconds = validationVideoElement.duration;
         
         
-        if (duration > 60) {
+        if (durationInSeconds > 60) {
           this.showVideoDurationError();
           resolve(false);
         } else {
@@ -847,12 +933,12 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
         }
       };
       
-      video.onerror = () => {
+      validationVideoElement.onerror = () => {
         console.error('Error loading video metadata');
         resolve(false);
       };
       
-      video.src = URL.createObjectURL(file);
+      validationVideoElement.src = URL.createObjectURL(file);
     });
   }
   
@@ -1288,8 +1374,8 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   
 
   private getVideo(displayIdx: number): HTMLVideoElement | null {
-    const ref = this.vidRefs?.get(displayIdx);
-    return ref?.nativeElement ?? null;
+    const videoElementReference = this.videoElementReferences?.get(displayIdx);
+    return videoElementReference?.nativeElement ?? null;
   }
 
   private ensureProgressIndex(realIdx: number) {
@@ -1626,6 +1712,114 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
       ]
     });
     await alert.present();
+  }
+
+  openEditVideoModal(video: VideoView) {
+    this.videoBeingEdited = video;
+    this.videoTitleInput = video.label || '';
+    this.isEditVideoModalOpen = true;
+  }
+
+  closeEditVideoModal() {
+    this.isEditVideoModalOpen = false;
+    this.videoBeingEdited = null;
+    this.videoTitleInput = '';
+  }
+
+  async saveEditedVideoTitle() {
+    if (!this.videoBeingEdited) {
+      return;
+    }
+
+    const updatedTitle = (this.videoTitleInput || '').trim();
+
+    try {
+      if (this.videoBeingEdited.id) {
+        await this.firebaseService.updateVideoMetadata(this.videoBeingEdited.id, {
+          title: updatedTitle
+        });
+      }
+
+      this.videoBeingEdited.label = updatedTitle || undefined;
+
+      const videoIndexInList = this.videos.findIndex(videoItem => videoItem.id === this.videoBeingEdited!.id);
+      if (videoIndexInList !== -1) {
+        this.videos[videoIndexInList].label = this.videoBeingEdited.label;
+      }
+
+      this.prepareProgress();
+      this.rebuildDisplay();
+
+      await this.toast('Video updated', 'success');
+    } catch (error) {
+      console.error('Failed to update video:', error);
+      await this.toast('Failed to update video', 'danger');
+    } finally {
+      this.closeEditVideoModal();
+      this.cdr.detectChanges();
+    }
+  }
+
+  openDeleteVideoModal(video: VideoView) {
+    this.videoBeingDeleted = video;
+    this.isDeleteVideoModalOpen = true;
+  }
+
+  closeDeleteVideoModal() {
+    this.isDeleteVideoModalOpen = false;
+    this.videoBeingDeleted = null;
+  }
+
+  async confirmDeleteVideo() {
+    if (!this.videoBeingDeleted || !this.videoBeingDeleted.id) {
+      return;
+    }
+
+    try {
+      const wasDeleted = await this.firebaseService.universalDeleteVideo(this.videoBeingDeleted.id);
+
+      if (wasDeleted) {
+        if (this.selectedVideo && this.selectedVideo.id === this.videoBeingDeleted.id) {
+          this.closeDetailView();
+        }
+
+        const deletedVideoId = this.videoBeingDeleted.id;
+        this.videos = this.videos.filter(videoItem => videoItem.id !== deletedVideoId);
+        this.rebuildDisplay();
+        this.prepareProgress();
+
+        const successToast = await this.toastCtrl.create({
+          message: 'Video deleted from all platforms!',
+          duration: 2000,
+          position: 'bottom'
+        });
+        await successToast.present();
+
+        setTimeout(() => {
+          this.attachVideosSubscription();
+        }, 1000);
+      } else {
+        const failureToast = await this.toastCtrl.create({
+          message: 'Failed to delete video. Please try again.',
+          duration: 3000,
+          position: 'bottom',
+          color: 'danger'
+        });
+        await failureToast.present();
+      }
+    } catch (error) {
+      console.error('Failed to delete video:', error);
+      const errorToast = await this.toastCtrl.create({
+        message: 'Failed to delete video. Please try again.',
+        duration: 3000,
+        position: 'bottom',
+        color: 'danger'
+      });
+      await errorToast.present();
+    } finally {
+      this.closeDeleteVideoModal();
+      this.cdr.detectChanges();
+    }
   }
 
   private async toast(message: string, color: 'success' | 'warning' | 'danger' | 'primary' = 'primary') {

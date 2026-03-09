@@ -19,7 +19,7 @@ export class BrainGamesPage implements OnInit {
   }
 
   goBack() {
-    this.location.back();
+    this.router.navigate(['/home']);
   }
 
   loadPatientMode() {

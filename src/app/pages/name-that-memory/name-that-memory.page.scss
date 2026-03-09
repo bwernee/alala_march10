@@ -258,66 +258,98 @@
 
 
 .picker-overlay {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center;
-  z-index: 1000; backdrop-filter: blur(10px);
-  .picker-card {
-    background: white; border-radius: 24px; padding: 24px; max-width: 90%; max-height: 80%;
-    overflow-y: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-    border: 2px solid rgba(121, 68, 148, 0.2);
-.picker-topbar {
-      display: flex; align-items: center; gap: 16px; margin-bottom: 24px;
-  .icon-round {
-        --background: rgba(121, 68, 148, 0.1); --color: #794494; --border-radius: 50%;
-        width: 40px; height: 40px;
-        ion-icon { font-size: 20px; }
-      }
-  .picker-title {
-        display: flex; align-items: center; gap: 12px;
-        .emoji { font-size: 24px; }
-        .txt h2 { margin: 0; font-size: 20px; font-weight: 700; color: #1e293b; }
-        .txt p { margin: 4px 0 0 0; font-size: 14px; color: #64748b; }
-      }
-    }
-    .picker-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
-      .game-card {
-        background: white; border-radius: 16px; padding: 20px; text-align: center;
-        box-shadow: 0 4px 16px rgba(121, 68, 148, 0.1); border: 2px solid rgba(121, 68, 148, 0.1);
-        cursor: pointer; transition: all 0.3s ease; position: relative; overflow: hidden;
-        &:hover {
-          transform: translateY(-4px); box-shadow: 0 8px 24px rgba(121, 68, 148, 0.2);
-          border-color: rgba(121, 68, 148, 0.3);
-        }
-        .ribbon {
-          position: absolute; top: 8px; right: 8px;
-          background: linear-gradient(135deg, #794494 0%, #794494 100%);
-          color: white; padding: 4px 8px; border-radius: 8px; font-size: 10px;
-          font-weight: 600; text-transform: uppercase;
-        }
-        .card-glow {
-          position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-          background: linear-gradient(135deg, rgba(121, 68, 148, 0.05) 0%, rgba(121, 68, 148, 0.05) 100%);
-          opacity: 0; transition: opacity 0.3s ease;
-        }
-        &:hover .card-glow { opacity: 1; }
-        .game-icon {
-          margin-bottom: 12px;
-          ion-icon {
-            font-size: 32px;
-            color: #794494;
-          }
-        }
-        h3 { margin: 0 0 8px 0; font-size: 18px; font-weight: 700; color: #1e293b; }
-        p { margin: 0 0 12px 0; font-size: 14px; color: #64748b; }
-        .stats {
-          display: flex; align-items: center; justify-content: center; gap: 6px;
-          font-size: 12px; color: #794494; font-weight: 600;
-          ion-icon { font-size: 14px; }
-        }
-      }
-    }
-  }
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+
+.picker-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 24px;
+  overflow-y: auto;
+  box-shadow: none;
+  cursor: default;
+  max-width: min(92vw, 420px);
+  width: 100%;
+}
+
+.picker-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.game-card {
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+// Wide rectangles (previous style)
+.game-card.game-card--rect {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  padding: 24px 28px;
+  background: #794494;
+  border-radius: 16px;
+  border: none;
+  box-shadow: none;
+}
+
+.game-card.game-card--rect:hover {
+  transform: none;
+  box-shadow: none;
+  background: #8b5aa8;
+}
+
+.game-card.game-card--rect .game-icon {
+  margin-bottom: 0;
+  margin-right: 20px;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-card.game-card--rect .game-icon ion-icon {
+  font-size: 28px;
+  color: #fff;
+}
+
+.game-card.game-card--rect .game-card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.game-card.game-card--rect .game-card-text h3 {
+  margin: 0 0 4px 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.game-card.game-card--rect .game-card-text .stats {
+  display: block;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
 }
 
 
@@ -383,8 +415,9 @@
   .question-card-wrapper .question-card {
     padding: 20px; .image-frame { width: 350px; height: 350px; }
   }
-  .picker-grid { grid-template-columns: 1fr; }
-  .game-card { padding: 16px; .game-icon { font-size: 28px; } h3 { font-size: 16px; } }
+  .picker-grid { gap: 10px; }
+  .game-card { padding: 16px; .game-icon ion-icon { font-size: 28px; } h3 { font-size: 16px; } }
+  .game-card--rect .game-icon { width: 44px; height: 44px; ion-icon { font-size: 22px; } }
   .result-modal { 
     padding: 24px; 
     margin: 10px;
@@ -402,8 +435,9 @@
   .question-card-wrapper .question-card {
     padding: 16px; .image-frame { width: 300px; height: 300px; }
   }
-  .picker-grid { grid-template-columns: 1fr; gap: 10px; }
+  .picker-grid { gap: 10px; }
   .game-card { padding: 14px; }
+  .game-card--rect .game-icon { width: 40px; height: 40px; ion-icon { font-size: 20px; } }
   .result-modal { 
     padding: 20px;
     
